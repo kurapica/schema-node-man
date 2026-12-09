@@ -86,6 +86,7 @@ interface IWorkflowNode {
     index: number,
     display: string,
     children: IWorkflowNode[],
+    parents: IWorkflowNode[],
     node: WorkflowNode,
     previous: string[],
     depth: number, // for layout
@@ -107,6 +108,7 @@ const getTextWidth = (text: string) => {
 const refreshWorkflows = async () => {
     const payloads: { name: string, display?: LocaleString, type: string }[] = []
     const nodes: IWorkflowNode[] = []
+    const allNodes: IWorkflowNode[] = []
     let maxDepth: number = 0
 
     const getParent = (nodes: IWorkflowNode[], name: string): IWorkflowNode | undefined => {
@@ -134,6 +136,7 @@ const refreshWorkflows = async () => {
             display: _L.value(display?.key ? display : name) || name,
             node: n,
             children: [],
+            parents: [],
             previous: previous && Array.isArray(previous) ? previous : [],
             depth: 0, x: 0, y: 0,
             width: 0
@@ -153,6 +156,7 @@ const refreshWorkflows = async () => {
                         parentNode.type = undefined
                     wfNode.depth = Math.max(parentNode.depth + 1, wfNode.depth)
                     parentNode.children.push(wfNode)
+                    wfNode.parents.push(parentNode)
                     if (parentNode.previous.length <= 1)
                         parentWidths += parentNode.width
                 }
@@ -166,59 +170,65 @@ const refreshWorkflows = async () => {
         else {
             nodes.push(wfNode)
         }
+        allNodes.push(wfNode)
         maxDepth = Math.max(wfNode.depth, maxDepth)
     }
 
-    // build display levels
-    const levels: IWorkflowNode[][] = [nodes]
-    for (let d = 1; d <= maxDepth; d++) {
-        const levelNodes: IWorkflowNode[] = []
-        levels[d - 1].forEach(n => {
-            if (n.children.length) {
-                n.children.forEach(cn => {
-                    if (levelNodes.includes(cn)) return
-                    levelNodes.push(cn)
-                })
-            } else
-                levelNodes.push(n) // keep the node in the level for alignment
-        })
-        levels.push(levelNodes)
-    }
+    // build display levels by real depth
+    const levels: IWorkflowNode[][] = []
+    for (let d = 0; d <= maxDepth; d++)
+        levels.push(allNodes.filter(n => n.depth === d).sort((a, b) => a.index - b.index))
 
-    // calc the x, y
-    const maxWdith = levels[maxDepth].reduce((pre, cur) => pre + cur.width, 0) + (levels[maxDepth].length - 1) * H_SPACING
-    state.svgWidth = Math.max(MIN_SVG_WIDTH, maxWdith)
+    // the row is determined by the real depth of each node
     state.svgHeight = BASE_HEIGHT + (maxDepth + 1) * V_SPACING
+    levels.forEach((levelNodes, d) => levelNodes.forEach(n => n.y = BASE_HEIGHT + d * V_SPACING))
 
-    // calc the last level
-    let lastY = BASE_HEIGHT + maxDepth * V_SPACING
-    let offsetX = (state.svgWidth - maxWdith) / 2
-    levels[maxDepth].forEach(n => {
-        n.x = offsetX
-        n.y = lastY
-        offsetX += n.width + H_SPACING
+    // calc the x, top-down:
+    // - a node with a single upstream is aligned with that upstream
+    // - a node with multiple upstreams is centered over their span
+    // overlapping siblings are separated by the collision pass below
+    let rootX = 0
+    levels[0].forEach(n => {
+        n.x = rootX
+        rootX += n.width + H_SPACING
     })
 
-    // calc other levels
-    for (let d = maxDepth - 1; d >= 0; d--) {
+    for (let d = 1; d <= maxDepth; d++) {
         const levelNodes = levels[d]
-        lastY -= V_SPACING
-        const childPos: { [key: string]: number } = {}
-        levelNodes.forEach(n => {
-            n.y = lastY
-            if (!n.children.length) return // keep the x for single node
 
-            const centers: { begin: number, end: number }[] = n.children.map(c => {
-                if (c.previous.length === 1) return { begin: c.x, end: c.x + c.width }
-                const begin = childPos[c.guid] || c.x
-                const end = begin + n.width
-                childPos[c.guid] = end + H_SPACING
-                return { begin, end }
-            })
-            n.x = Math.min(...centers.map(c => c.begin)) + (Math.max(...centers.map(c => c.end)) - Math.min(...centers.map(c => c.begin))) / 2 - n.width / 2
+        levelNodes.forEach(n => {
+            if (n.parents.length === 1)
+                n.x = n.parents[0].x + (n.parents[0].width - n.width) / 2
+            else if (n.parents.length > 1) {
+                const begin = Math.min(...n.parents.map(p => p.x))
+                const end = Math.max(...n.parents.map(p => p.x + p.width))
+                n.x = begin + (end - begin) / 2 - n.width / 2
+            }
+            else
+                n.x = 0
         })
+
+        // avoid overlapping inside the same level
         levelNodes.sort((a, b) => a.x - b.x)
+        for (let i = 1; i < levelNodes.length; i++) {
+            const minX = levelNodes[i - 1].x + levelNodes[i - 1].width + H_SPACING
+            if (levelNodes[i].x < minX)
+                levelNodes[i].x = minX
+        }
     }
+
+    // recenter the whole graph and widen the svg if the layout overflows
+    let minX = Number.POSITIVE_INFINITY
+    let maxX = Number.NEGATIVE_INFINITY
+    levels.forEach(levelNodes => levelNodes.forEach(n => {
+        minX = Math.min(minX, n.x)
+        maxX = Math.max(maxX, n.x + n.width)
+    }))
+    const contentWidth = maxX - minX
+    state.svgWidth = Math.max(MIN_SVG_WIDTH, contentWidth + 2 * H_SPACING)
+    const shiftX = (state.svgWidth - contentWidth) / 2 - minX
+    if (shiftX)
+        levels.forEach(levelNodes => levelNodes.forEach(n => n.x += shiftX))
 
     displayLevels.value = levels
     payloadTypes = payloads
