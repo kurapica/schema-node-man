@@ -2,7 +2,7 @@ import { getLanguage } from "schema-node-core"
 import type { NodeSchema } from "schema-node-core"
 import { getSchemaApiBaseUrl, postSchemaApi } from "schema-node-app"
 import { getFrontendAuth } from "../utility/auth"
-import type { AIChatResultKind, AIChatTurn, SchemaChangeCandidate } from "./aiChat"
+import type { AIChatResultKind, AIChatTurn, AIChatWorkflowLog, SchemaChangeCandidate } from "./aiChat"
 
 /** The result kind returned by the schema assistant. */
 export type SchemaChatResultKind = AIChatResultKind
@@ -37,6 +37,8 @@ export interface ChatSchemaRequest extends SchemaChatContext {
     validationFeedback?: string
     /** Optional turns for a stateless caller. */
     history?: AIChatTurn[]
+    /** Workflow type names exposed as tools for this turn. */
+    toolWorkflows?: string[]
     /** Per-turn overrides for the configured model. */
     modelId?: string
     temperature?: number
@@ -48,6 +50,8 @@ export interface ChatSchemaRequest extends SchemaChatContext {
 export interface SchemaChatStreamHandlers {
     onConversation?: (conversationId: string) => void
     onDelta?: (text: string) => void
+    /** Receives the workflow logs emitted while a workflow tool runs. */
+    onWorkflow?: (log: AIChatWorkflowLog) => void
     signal?: AbortSignal
 }
 
@@ -163,6 +167,19 @@ export async function streamSchemaChat(
                         break
                     case "delta":
                         if (typeof data?.text === "string") handlers.onDelta?.(data.text)
+                        break
+                    case "workflow":
+                        if (data && typeof data === "object") {
+                            handlers.onWorkflow?.({
+                                tool: data.tool,
+                                workflow: data.workflow,
+                                workflowId: data.workflowId,
+                                step: data.step ?? undefined,
+                                status: data.status,
+                                message: data.message ?? undefined,
+                                payload: data.payload ?? undefined,
+                            })
+                        }
                         break
                     case "result":
                         result = data as SchemaChatResponse

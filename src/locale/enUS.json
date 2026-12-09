@@ -170,6 +170,7 @@
   "frontend.ai.title": "AI Schema Assistant",
   "frontend.ai.open": "AI Assistant",
   "frontend.ai.placeholder": "Describe the schema to create or change. Enter to send, Shift+Enter for a new line…",
+  "frontend.ai.toolworkflows": "Tools (functions and workflows)",
   "frontend.ai.send": "Send",
   "frontend.ai.stop": "Stop",
   "frontend.ai.reset": "New Chat",
@@ -193,5 +194,13 @@
   "frontend.ai.dirty": "AI changes not saved",
   "frontend.ai.error": "Request failed",
   "frontend.ai.aborted": "Stopped",
+  "frontend.ai.workflows": "Workflow activity",
+  "frontend.ai.workflow.level": "Workflow",
+  "frontend.ai.workflow.payload": "Payload",
+  "frontend.ai.workflow.status.waiting": "Waiting",
+  "frontend.ai.workflow.status.running": "Running",
+  "frontend.ai.workflow.status.done": "Done",
+  "frontend.ai.workflow.status.error": "Error",
+  "frontend.ai.workflow.status.terminated": "Terminated",
   "frontend.ai.appliedbutton": "Applied"
 }

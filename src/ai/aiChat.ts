@@ -39,6 +39,8 @@ export interface AIChatRequest {
     history?: AIChatTurn[]
     /** The current editor context. */
     target?: AIChatTarget
+    /** Workflow type names exposed as tools for this turn. Functions stay host-configured. */
+    toolWorkflows?: string[]
     /** The per-turn generation knobs. */
     options?: AIChatGenerationOptions
     /** Concrete validation errors from the previous attempt. */
@@ -47,6 +49,27 @@ export interface AIChatRequest {
     locale?: string
     /** Whether text deltas should be streamed. Implementations may ignore this flag. */
     stream?: boolean
+}
+
+/** The status of one workflow log emitted while a workflow tool runs. */
+export type AIChatWorkflowStatus = "Waiting" | "Running" | "Done" | "Error" | "Terminated"
+
+/** One log emitted by a workflow tool while it runs. */
+export interface AIChatWorkflowLog {
+    /** The model side tool name used to invoke the workflow. */
+    tool: string
+    /** The full name of the workflow type. */
+    workflow: string
+    /** The workflow execution context identifier; every tool call gets its own. */
+    workflowId: string
+    /** The step the log belongs to; dotted for nested calls and empty for workflow level logs. */
+    step?: string
+    /** The step status. */
+    status: AIChatWorkflowStatus
+    /** The intermediate message written by the workflow; null when the log carries none. */
+    message?: unknown
+    /** The payload carried by the log; null when the log carries none. */
+    payload?: unknown
 }
 
 /** The kind of result returned by the assistant. */
@@ -103,6 +126,8 @@ export interface AIChatHandlers {
     signal?: AbortSignal
     onConversation?: (conversationId: string) => void
     onDelta?: (text: string) => void
+    /** Receives the workflow logs emitted while the assistant dispatches a workflow tool. */
+    onWorkflow?: (log: AIChatWorkflowLog) => void
 }
 
 /**

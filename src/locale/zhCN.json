@@ -172,6 +172,7 @@
   "frontend.ai.title": "AI Schema 助手",
   "frontend.ai.open": "AI 助手",
   "frontend.ai.placeholder": "描述要创建或修改的 Schema，Enter 发送，Shift+Enter 换行…",
+  "frontend.ai.toolworkflows": "工具（函数与工作流）",
   "frontend.ai.send": "发送",
   "frontend.ai.stop": "停止",
   "frontend.ai.reset": "新对话",
@@ -195,5 +196,13 @@
   "frontend.ai.dirty": "AI 变更未保存",
   "frontend.ai.error": "请求失败",
   "frontend.ai.aborted": "已停止",
+  "frontend.ai.workflows": "工作流调度",
+  "frontend.ai.workflow.level": "工作流",
+  "frontend.ai.workflow.payload": "Payload",
+  "frontend.ai.workflow.status.waiting": "等待",
+  "frontend.ai.workflow.status.running": "执行中",
+  "frontend.ai.workflow.status.done": "完成",
+  "frontend.ai.workflow.status.error": "失败",
+  "frontend.ai.workflow.status.terminated": "已结束",
   "frontend.ai.appliedbutton": "已应用"
 }

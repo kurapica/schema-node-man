@@ -24,6 +24,36 @@
             <span v-if="item.streaming && item.text" class="schema-chat__cursor">▍</span>
           </div>
 
+          <div v-if="item.workflows?.length" class="schema-chat__workflows">
+            <div class="schema-chat__section-title">{{ _L["frontend.ai.workflows"] }}</div>
+            <div v-for="group in item.workflows" :key="group.workflowId" class="schema-chat__workflow">
+              <div class="schema-chat__workflow-head">
+                <span class="schema-chat__workflow-name">{{ group.workflow }}</span>
+                <el-tag size="small" effect="plain" :type="workflowStatusType(group.status)">
+                  {{ workflowStatusText(group.status) }}
+                </el-tag>
+                <span class="schema-chat__workflow-tool">{{ group.tool }}</span>
+              </div>
+              <ul class="schema-chat__workflow-logs">
+                <li v-for="log in group.logs" :key="log.id" class="schema-chat__workflow-log">
+                  <div class="schema-chat__workflow-log-head">
+                    <span class="schema-chat__workflow-step">
+                      {{ log.step || _L["frontend.ai.workflow.level"] }}
+                    </span>
+                    <el-tag size="small" effect="plain" :type="workflowStatusType(log.status)">
+                      {{ workflowStatusText(log.status) }}
+                    </el-tag>
+                  </div>
+                  <div v-if="log.message" class="schema-chat__workflow-message">{{ log.message }}</div>
+                  <details v-if="log.payload" class="schema-chat__workflow-payload">
+                    <summary>{{ _L["frontend.ai.workflow.payload"] }}</summary>
+                    <pre>{{ log.payload }}</pre>
+                  </details>
+                </li>
+              </ul>
+            </div>
+          </div>
+
           <div v-if="item.result?.toolCalls?.length" class="schema-chat__tools">
             <el-tag v-for="tool in item.result.toolCalls" :key="tool" size="small" effect="plain" type="info">
               {{ tool }}
@@ -88,6 +118,10 @@
     <div class="schema-chat__composer">
       <el-input v-model="input" type="textarea" :autosize="{ minRows: 2, maxRows: 6 }" resize="none"
         :placeholder="_L['frontend.ai.placeholder']" :disabled="sending" @keydown="onKeydown" />
+      <div class="schema-chat__tool-workflows">
+        <div class="schema-chat__section-title">{{ _L["frontend.ai.toolworkflows"] }}</div>
+        <schema-view v-model="toolWorkflows" type="system.list<system.workflow.ai.tool>" />
+      </div>
       <div class="schema-chat__composer-actions">
         <el-button v-if="sending" size="small" @click="stop">{{ _L["frontend.ai.stop"] }}</el-button>
         <el-button type="primary" size="small" :loading="sending" :disabled="!input.trim()" @click="send">
@@ -99,10 +133,26 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from "vue"
-import { _L } from "schema-node-vue-view"
-import type { AIChat, AIChatRequest, AIChatResult, AIChatTarget } from "../ai/aiChat"
+import { nextTick, onBeforeUnmount, reactive, ref, watch } from "vue"
+import { _L, schemaView } from "schema-node-vue-view"
+import type { AIChat, AIChatRequest, AIChatResult, AIChatTarget, AIChatWorkflowLog } from "../ai/aiChat"
 import { checkCandidate, formatCandidateSchema, getCandidateFullName } from "../ai/schemaCandidate"
+
+interface WorkflowLogEntry {
+  id: string
+  step?: string
+  status: string
+  message: string
+  payload: string
+}
+
+interface WorkflowGroup {
+  workflowId: string
+  tool: string
+  workflow: string
+  status: string
+  logs: WorkflowLogEntry[]
+}
 
 interface ChatItem {
   id: string
@@ -113,6 +163,7 @@ interface ChatItem {
   error?: string
   applied?: boolean
   applying?: boolean
+  workflows?: WorkflowGroup[]
 }
 
 const props = defineProps<{
@@ -126,6 +177,7 @@ const emit = defineEmits<{ (e: "close"): void }>()
 
 const messages = ref<ChatItem[]>([])
 const input = ref("")
+const toolWorkflows = ref<string[]>([])
 const sending = ref(false)
 const conversationId = ref<string>()
 const contextLabel = ref("")
@@ -134,11 +186,70 @@ const scrollRef = ref<HTMLElement>()
 let abortController: AbortController | undefined
 let nextId = 0
 
-const newItem = (role: "user" | "assistant", text = ""): ChatItem => ({
+const newItem = (role: "user" | "assistant", text = ""): ChatItem => reactive({
   id: `ai-${Date.now()}-${nextId++}`,
   role,
   text,
 })
+
+const workflowStatusType = (status: string): "success" | "info" | "warning" | "danger" | undefined => {
+  switch (status) {
+    case "Done": return "success"
+    case "Error": return "danger"
+    case "Waiting": return "warning"
+    case "Terminated": return "info"
+    default: return undefined
+  }
+}
+
+const workflowStatusText = (status: string): string =>
+  _L.value[`frontend.ai.workflow.status.${status.toLowerCase()}`] || status
+
+const formatJson = (value: unknown): string => {
+  if (typeof value === "string") return value
+  try {
+    return JSON.stringify(value, null, 2)
+  } catch {
+    return String(value)
+  }
+}
+
+const workflowMessageText = (message: unknown): string => {
+  if (message === null || message === undefined) return ""
+  if (typeof message === "string") return message
+  if (typeof message !== "object") return String(message)
+
+  const record = message as Record<string, unknown>
+  for (const key of ["text", "message", "summary"]) {
+    if (typeof record[key] === "string") return record[key] as string
+  }
+  return formatJson(message)
+}
+
+const appendWorkflowLog = (item: ChatItem, log: AIChatWorkflowLog) => {
+  item.workflows ??= []
+  let group = item.workflows.find((entry) => entry.workflowId === log.workflowId)
+  if (!group) {
+    group = {
+      workflowId: log.workflowId,
+      tool: log.tool,
+      workflow: log.workflow,
+      status: log.status,
+      logs: [],
+    }
+    item.workflows.push(group)
+  }
+
+  group.status = log.status
+  group.logs.push({
+    id: `${log.workflowId}-${group.logs.length}`,
+    step: log.step,
+    status: log.status,
+    message: workflowMessageText(log.message),
+    payload: log.payload === null || log.payload === undefined ? "" : formatJson(log.payload),
+  })
+  void scrollToBottom()
+}
 
 const scrollToBottom = async () => {
   await nextTick()
@@ -196,6 +307,8 @@ const send = async () => {
     userContent: text,
     conversationId: conversationId.value,
     target: context,
+    // The list control holds function and workflow references; they become this turn's tools.
+    toolWorkflows: Array.isArray(toolWorkflows.value) ? [...toolWorkflows.value] : [],
   }
 
   let streamed = ""
@@ -208,6 +321,7 @@ const send = async () => {
         assistantItem.text = streamed
         void scrollToBottom()
       },
+      onWorkflow: (log) => appendWorkflowLog(assistantItem, log),
     })
 
     if (abortController?.signal.aborted) {
@@ -282,6 +396,8 @@ const reset = () => {
   messages.value = []
   conversationId.value = undefined
   input.value = ""
+  // Keep toolWorkflows untouched: the tool list control owns its own rows, and writing an empty
+  // value into it from outside collapses the selector until the panel is remounted (page refresh).
 }
 
 const errorText = (ex: any): string => {
@@ -396,6 +512,94 @@ onBeforeUnmount(() => abort())
   margin-top: 0.5rem;
 }
 
+.schema-chat__workflows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.schema-chat__workflow {
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+}
+
+.schema-chat__workflow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.schema-chat__workflow-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.schema-chat__workflow-tool {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+
+.schema-chat__workflow-logs {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0 0 0 0.55rem;
+  border-left: 2px solid var(--app-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.schema-chat__workflow-log-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.schema-chat__workflow-step {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  opacity: 0.8;
+  word-break: break-all;
+}
+
+.schema-chat__workflow-message {
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  opacity: 0.9;
+}
+
+.schema-chat__workflow-payload {
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+}
+
+.schema-chat__workflow-payload summary {
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.schema-chat__workflow-payload pre {
+  margin: 0.3rem 0 0;
+  padding: 0.4rem;
+  max-height: 180px;
+  overflow: auto;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
 .schema-chat__alert {
   margin-top: 0.5rem;
 }
@@ -480,6 +684,12 @@ onBeforeUnmount(() => abort())
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.schema-chat__tool-workflows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .schema-chat__composer-actions {
