@@ -147,7 +147,7 @@
 <script setup lang="ts">
 import { reactive, watch, ref, toRaw, nextTick, onUnmounted } from 'vue'
 import { _L, SchemaNodeFormType, schemaView, useElTableMemoryFix } from 'schema-node-vue-view'
-import { _LS, StructNode, isNull, SchemaLoadState, EnumNode, NodeSchema, getNodeSchemaName, getNodeType, NamespaceType, matchKeyworkInLocaleString, getPropertyValue, Display, StructType, NS_SYSTEM_SCHEMA_NODE, ScalarNode, LocaleString, ReadOnly, getCachedNodeType, saveNodeSchema, INamespaceNodeType, EnumType, getSchemaKindPropertyTypes, SCHEMA_KIND_NODE, getMetaProperty, PropertyValueType, Attach, WhiteList, NS_SYSTEM, deepClone, Entry, EnumProperty, EnumSchema, setPropertyValue, NODE_KIND_NAMESPACE, NODE_KIND_ARRAY, NODE_KIND_BOOL, NODE_KIND_DATE, NODE_KIND_DECIMAL, NODE_KIND_ENUM, NODE_KIND_FUNCTION, NODE_KIND_INT, NODE_KIND_OBJECT, NODE_KIND_STRING, NODE_KIND_STRUCT } from 'schema-node-core'
+import { _LS, StructNode, isNull, SchemaLoadState, EnumNode, NodeSchema, getNodeSchemaName, getNodeType, NamespaceType, matchKeyworkInLocaleString, getPropertyValue, Display, StructType, NS_SYSTEM_SCHEMA_NODE, ScalarNode, LocaleString, ReadOnly, getCachedNodeType, saveNodeSchema, INamespaceNodeType, EnumType, getSchemaKindPropertyTypes, SCHEMA_KIND_NODE, getMetaProperty, PropertyValueType, Attach, WhiteList, NS_SYSTEM, deepClone, Entry, EnumProperty, EnumSchema, setPropertyValue, NODE_KIND_NAMESPACE, NODE_KIND_ARRAY, NODE_KIND_BOOL, NODE_KIND_DATE, NODE_KIND_DECIMAL, NODE_KIND_ENUM, NODE_KIND_FUNCTION, NODE_KIND_INT, NODE_KIND_OBJECT, NODE_KIND_STRING, NODE_KIND_STRUCT, SCHEMA_KIND_NODE_ENUM } from 'schema-node-core'
 import { ElForm, ElMessage, ElTable } from 'element-plus'
 import { clearAllStorageSchemas, removeStorageSchema, saveStorageSchema } from '../schema'
 import { getSchemaServerProvider, getSchemaSite } from '../schema/provider/schemaServerProvider'
@@ -556,6 +556,22 @@ const confirmNameSpace = async () => {
 
   data.loadState = (data.loadState ?? 0) | SchemaLoadState.FrontEnd;
 
+  if (data.kind === NODE_KIND_ENUM) {
+    const exist = await getNodeType(getNodeSchemaName(data))
+    if (exist) {
+      const schema = exist.getNodeSchema()
+      const existSchema = getPropertyValue<EnumSchema>(schema, EnumProperty)
+      const enumSchema = getPropertyValue<EnumSchema>(data, EnumProperty) 
+      enumSchema?.values?.forEach(item => {
+        const e = existSchema?.values?.find(x => x.value == item.value)
+        item.children = deepClone(e?.children ?? [])
+        item.hasChildren = e?.hasChildren ?? false
+      })
+      setPropertyValue(data, EnumProperty, enumSchema)
+    }
+  }
+  console.log(data);
+
   const namespace = (await getNodeType(data.namespace ?? '')) as INamespaceNodeType
   namespace?.saveSubNodeSchema(data)
   saveNodeSchema(data, SchemaLoadState.FrontEnd)
@@ -694,8 +710,7 @@ const uploadSchema = (file: File) => {
       }
 
       for(const schema of data) {
-        schema.loadState = (schema.loadState ?? 0) | SchemaLoadState.FrontEnd;
-        saveNodeSchema(schema);
+        saveNodeSchema(schema,  SchemaLoadState.FrontEnd);
         const namespace = (await getNodeType(schema.namespace ?? '')) as INamespaceNodeType;
         namespace?.saveSubNodeSchema(schema);
         saveStorageSchema(schema);
