@@ -14,12 +14,12 @@
   </table-view>
 
   <!-- sub list -->
-  <el-drawer v-if="subListStack.length && subnode" v-model="showSubList"
+  <el-drawer v-if="subListStack.length" v-model="showSubList"
     :title="`${_L(cascade[subListStack.length])} - ${_L(subListStack[subListStack.length - 1].display || subListStack[subListStack.length - 1].value)}(${subListStack[subListStack.length - 1].value})`"
     direction="rtl" size="100%" append-to-body :before-close="onSubValueEditorClose">
     <el-container class="main" style="height: 80vh;">
       <el-main>
-        <table-view :key="subnode.id" :node="subnode" :in-form="inForm"
+        <table-view :key="node.id" :node="node" :in-form="inForm"
           :text="text" :readonly="readOnly" :debug="debug" :header-cell-style="tableHeaderCellStyle" operWidth="200">
           <template #operator="{ row, index }">
             <template v-if="!readOnly">
@@ -63,7 +63,6 @@ const tableHeaderCellStyle = {
 
 const props = defineProps<{ node: ArrayNode, inForm?: any, text?: any, readonly?: boolean, debug?: boolean }>()
 const arrayNode = toRaw(props.node)
-const subnode = ref<ArrayNode|undefined>()
 
 const cascade = ref<LocaleString[]>([])
 const readOnly = ref(false)
@@ -79,26 +78,25 @@ const subListStack: { origin?: any,  data?: any, value?: any, display?: LocaleSt
 
 const nextCascade = async (row: StructNode) => {
   const { value, display } = row.rawValue as { value: any, display: LocaleString | undefined };
-  subListStack.push({ origin: subnode.value?.original, data: subnode.value?.value, value, display }); // save current stack
+  subListStack.push({ origin: arrayNode.original, data: arrayNode.value, value, display }); // save current stack
 
   // get sub list
   const enumNode = (await getNodeType(enumName.value) as EnumType)!;
   const access = await enumNode.getEnumEntryAccess(value);
   const sublist = (access?.length ? access[access.length - 1].children : undefined) ?? [];
 
-  subnode.value ??= props.node.type.create([]) as ArrayNode;
-  subnode.value.setValue(sublist);
-  subnode.value.confirm();
+  arrayNode.setValue(sublist);
+  arrayNode.confirm();
   showSubList.value = true
 }
 
-const swapSubListRow = (x: number, y: number) => showSubList.value ? subnode.value?.moveRow(x, y) :  arrayNode.moveRow(x, y)
-const delSubListRow = (x: number) => showSubList.value ? subnode.value?.delRows(x) : arrayNode.delRows(x)
+const swapSubListRow = (x: number, y: number) => arrayNode.moveRow(x, y)
+const delSubListRow = (x: number) => arrayNode.delRows(x)
 
 const saveSubList = async () => {
   const stack = subListStack[subListStack.length - 1];
   const serverProvider = getSchemaServerProvider()
-  const data = deepClone(subnode.value?.value || [])
+  const data = deepClone(arrayNode.value || [])
   if (serverProvider && customEnum.value) {
     const res = await serverProvider.saveEnumSubList(enumName.value, stack.value, data)
     if (!res) {
@@ -120,9 +118,9 @@ const saveSubList = async () => {
 const closeSubList = () => {
   const stack = subListStack.pop();
 
-  subnode.value!.value = stack?.origin;
-  subnode.value!.confirm();
-  subnode.value!.value = stack?.data;
+  arrayNode.value = stack?.origin;
+  arrayNode.confirm();
+  arrayNode.value = stack?.data;
 
   showSubList.value = subListStack.length > 0
 }
