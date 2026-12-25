@@ -119,6 +119,7 @@
       <el-input v-model="input" type="textarea" :autosize="{ minRows: 2, maxRows: 6 }" resize="none"
         :placeholder="_L['frontend.ai.placeholder']" :disabled="sending" @keydown="onKeydown" />
       <div class="schema-chat__tool-workflows">
+        <el-checkbox v-model="noPublicTool">{{ _L["frontend.ai.nopublictool"] }}</el-checkbox>
         <div class="schema-chat__section-title">{{ _L["frontend.ai.toolworkflows"] }}</div>
         <schema-view v-model="toolWorkflows" type="system.list<system.workflow.ai.tool>" />
       </div>
@@ -178,6 +179,7 @@ const emit = defineEmits<{ (e: "close"): void }>()
 const messages = ref<ChatItem[]>([])
 const input = ref("")
 const toolWorkflows = ref<string[]>([])
+const noPublicTool = ref(false)
 const sending = ref(false)
 const conversationId = ref<string>()
 const contextLabel = ref("")
@@ -309,6 +311,7 @@ const send = async () => {
     target: context,
     // The list control holds function and workflow references; they become this turn's tools.
     toolWorkflows: Array.isArray(toolWorkflows.value) ? [...toolWorkflows.value] : [],
+    noPublicTool: noPublicTool.value,
   }
 
   let streamed = ""

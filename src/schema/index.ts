@@ -1,6 +1,6 @@
 export * from './auth'
 export * from './apptarget'
-import { getCachedNodeType, getNodeSchemaName, NamespaceType, NODE_KIND_NAMESPACE, NodeSchema, NS_SYSTEM_LIST, NS_SYSTEM_SCHEMA_ENUM, NS_SYSTEM_SCHEMA_FUNC, NS_SYSTEM_SCHEMA_FUNC_CALL_ARG, NS_SYSTEM_SCHEMA_NODE_TYPE, NS_SYSTEM_SCHEMA_RELATION, NS_SYSTEM_SCHEMA_STRUCT, saveNodeSchema, SchemaLoadState } from "schema-node-core";
+import { getCachedNodeType, getNodeSchemaName, NamespaceType, NODE_KIND_NAMESPACE, NodeSchema, NS_SYSTEM_LIST, NS_SYSTEM_LOCALE_STRING, NS_SYSTEM_SCHEMA_ENUM, NS_SYSTEM_SCHEMA_FUNC, NS_SYSTEM_SCHEMA_FUNC_CALL_ARG, NS_SYSTEM_SCHEMA_NODE_TYPE, NS_SYSTEM_SCHEMA_RELATION, NS_SYSTEM_SCHEMA_STRUCT, saveNodeSchema, SchemaLoadState } from "schema-node-core";
 
 // reload schemas from storage
 export function reloadStorageSchemas() {
@@ -91,7 +91,10 @@ import funcView from '../view/func.vue';
 import callArgsView from '../view/callArgs.vue';
 import waterFallView from '../view/waterFallView.vue';
 import workflownodesView from '../view/workflownodesView.vue';
+import manLocaleStringView from '../view/manLocaleStringView.vue';
 import { NS_SYSTEM_SCHEMA_WORKFLOW } from 'schema-node-app';
+
+regSchemaTypeView(NS_SYSTEM_LOCALE_STRING, manLocaleStringView, undefined, true);
 
 regSchemaTypeView(`${NS_SYSTEM_SCHEMA_ENUM}.values`, enumValuesView);
 regSchemaTypeView(`${NS_SYSTEM_SCHEMA_STRUCT}.fields`, structFields);

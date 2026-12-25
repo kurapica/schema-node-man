@@ -41,6 +41,8 @@ export interface AIChatRequest {
     target?: AIChatTarget
     /** Workflow type names exposed as tools for this turn. Functions stay host-configured. */
     toolWorkflows?: string[]
+    /** When true, built-in public tools and host tool workflows are skipped. */
+    noPublicTool?: boolean
     /** The per-turn generation knobs. */
     options?: AIChatGenerationOptions
     /** Concrete validation errors from the previous attempt. */

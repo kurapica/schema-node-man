@@ -45,6 +45,7 @@ function toWireRequest(request: AIChatRequest): ChatSchemaRequest {
         validationFeedback: request.validationFeedback,
         history: request.history,
         toolWorkflows: request.toolWorkflows,
+        noPublicTool: request.noPublicTool,
         modelId: request.options?.model,
         temperature: request.options?.temperature,
         maxTokens: request.options?.maxTokens,

@@ -79,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { _LS, DataNode, debounce, Display, FuncExp, FunctionNode, FunctionType, getNodeType, isNull, NS_SYSTEM_LIST, ReadOnly,  NODE_KIND_ARRAY, splitString, ValueType } from 'schema-node-core'
+import { _LS, ArrayNode, DataNode, debounce, Display, FuncExp, FunctionType, getNodeType, isNull, NS_SYSTEM_LIST, ReadOnly,  NODE_KIND_ARRAY, splitString, StructNode, ValueType } from 'schema-node-core'
 import { onMounted, onUnmounted, reactive, ref, shallowRef, toRaw } from 'vue'
 import { _L, getSubNodeFormType, SchemaNodeFormType, subscribeAncestorProperty } from 'schema-node-vue-view';
 import { schemaView } from 'schema-node-vue-view';
@@ -88,18 +88,18 @@ defineOptions({ inheritAttrs: false })
 
 // ── Template ──────────────────────────────────────────────────────
 const props = defineProps<{
-  node: FunctionNode,
+  node: StructNode,
   readonly?: boolean,
   text?: boolean | 'left' | 'right' | 'center',
   inForm?: SchemaNodeFormType,
   debug?: boolean,
   skin?: string
 }>();
-const node = (toRaw(props.node) as FunctionNode)!;
-const ret = node.return;
-const args = node.args;
-const exps = node.exps;
-const others = node.others;
+const node = (toRaw(props.node) as StructNode)!;
+const ret = node.getAccessValue('return') as DataNode;
+const args = node.getAccessValue('args') as ArrayNode;
+const exps = node.getAccessValue('exps') as ArrayNode;
+const others = Array.from(node.fields).filter(f => !['return', 'args', 'exps'].includes(f.name?.toLowerCase() ?? ''));
 
 // ── UI State ──────────────────────────────────────────────────────
 const state = reactive({

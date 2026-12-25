@@ -39,6 +39,8 @@ export interface ChatSchemaRequest extends SchemaChatContext {
     history?: AIChatTurn[]
     /** Workflow type names exposed as tools for this turn. */
     toolWorkflows?: string[]
+    /** When true, built-in public tools and host tool workflows are skipped. */
+    noPublicTool?: boolean
     /** Per-turn overrides for the configured model. */
     modelId?: string
     temperature?: number
