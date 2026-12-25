@@ -14,8 +14,8 @@
   </table-view>
 
   <!-- sub list -->
-  <el-drawer v-if="subListStack.length" v-model="showSubList"
-    :title="`${_L(cascade[subListStack.length])} - ${_L(subListStack[subListStack.length - 1].display || subListStack[subListStack.length - 1].value)}(${subListStack[subListStack.length - 1].value})`"
+  <el-drawer v-if="subListLen" v-model="showSubList"
+    :title="`${_L(cascade[subListLen])} - ${_L(subListStack[subListLen - 1].display || subListStack[subListLen - 1].value)}(${subListStack[subListLen - 1].value})`"
     direction="rtl" size="100%" append-to-body :before-close="onSubValueEditorClose">
     <el-container class="main" style="height: 80vh;">
       <el-main>
@@ -29,8 +29,8 @@
                 style="padding-left: 1rem;" @click="delSubListRow(index)">{{ _L["DEL"] }}</a>
             </template>
             <a href="javascript:void(0)"
-              v-if="(cascade.length > subListStack.length + 1) && ((row as StructNode).getAccessValue('value') as DataNode)?.readonly"
-              style="padding-left: 1rem;" @click="nextCascade(row)">{{ _L(cascade[subListStack.length + 1] ||
+              v-if="(cascade.length > subListLen + 1) && ((row as StructNode).getAccessValue('value') as DataNode)?.readonly"
+              style="padding-left: 1rem;" @click="nextCascade(row)">{{ _L(cascade[subListLen + 1] ||
               "frontend.view.nextlevel") }}</a>
           </template>
         </table-view> 
@@ -74,11 +74,13 @@ const subs: Function[] = []
 
 // sub list
 const showSubList = ref(false)
-const subListStack: { origin?: any,  data?: any, value?: any, display?: LocaleString }[] = reactive([])
+const subListStack: { origin?: any,  data?: any, value?: any, display?: LocaleString }[] = []
+const subListLen = ref(0)
 
 const nextCascade = async (row: StructNode) => {
   const { value, display } = row.rawValue as { value: any, display: LocaleString | undefined };
   subListStack.push({ origin: arrayNode.original, data: arrayNode.value, value, display }); // save current stack
+  subListLen.value = subListStack.length
 
   // get sub list
   const enumNode = (await getNodeType(enumName.value) as EnumType)!;
@@ -117,6 +119,7 @@ const saveSubList = async () => {
 // close sub list editor
 const closeSubList = () => {
   const stack = subListStack.pop();
+  subListLen.value = subListStack.length
 
   arrayNode.value = stack?.origin;
   arrayNode.confirm();

@@ -1,6 +1,6 @@
 {
   "name": "schema-node-man",
-  "version": "2.0.17",
+  "version": "2.0.21",
   "type": "module",
   "scripts": {
     "dev": "vite",
