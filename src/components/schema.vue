@@ -570,7 +570,6 @@ const confirmNameSpace = async () => {
       setPropertyValue(data, EnumProperty, enumSchema)
     }
   }
-  console.log(data);
 
   const namespace = (await getNodeType(data.namespace ?? '')) as INamespaceNodeType
   namespace?.saveSubNodeSchema(data)
