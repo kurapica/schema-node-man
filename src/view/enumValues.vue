@@ -121,9 +121,8 @@ const closeSubList = () => {
   const stack = subListStack.pop();
   subListLen.value = subListStack.length
 
-  arrayNode.value = stack?.origin;
-  arrayNode.confirm();
-  arrayNode.value = stack?.data;
+  arrayNode.setValue(stack?.origin, true);
+  arrayNode.setValue(stack?.data);
 
   showSubList.value = subListStack.length > 0
 }
